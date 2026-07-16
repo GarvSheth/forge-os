@@ -1,11 +1,12 @@
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { forwardRef } from "react";
+import { forwardRef, type ReactNode } from "react";
 
-interface GlassCardProps extends HTMLMotionProps<"div"> {
+type GlassCardProps = Omit<HTMLMotionProps<"div">, "children"> & {
   glow?: "none" | "cyan" | "violet";
   interactive?: boolean;
-}
+  children?: ReactNode;
+};
 
 export const GlassCard = forwardRef<HTMLDivElement, GlassCardProps>(
   ({ className, glow = "none", interactive = true, children, ...props }, ref) => {
