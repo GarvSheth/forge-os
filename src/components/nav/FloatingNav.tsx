@@ -2,12 +2,13 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { LayoutDashboard, Zap, Target, FlaskConical } from "lucide-react";
 
-const items = [
+type NavItem = { to: "/app" | "/app/execution" | "/app/missions" | "/app/lab"; label: string; icon: typeof LayoutDashboard; exact?: boolean };
+const items: NavItem[] = [
   { to: "/app", label: "Command", icon: LayoutDashboard, exact: true },
   { to: "/app/execution", label: "Execution", icon: Zap },
   { to: "/app/missions", label: "Missions", icon: Target },
   { to: "/app/lab", label: "Forge Lab", icon: FlaskConical },
-] as const;
+];
 
 export function FloatingNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
