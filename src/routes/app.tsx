@@ -5,12 +5,20 @@ import { MissionAI } from "@/components/scene/MissionAI";
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
+import { useEffect } from "react";
+import { useForge } from "@/lib/store";
 
 export const Route = createFileRoute("/app")({
   component: AppShell,
 });
 
 function AppShell() {
+  const ensureRollover = useForge((s) => s.ensureRollover);
+  useEffect(() => {
+    ensureRollover();
+    const id = setInterval(ensureRollover, 60_000);
+    return () => clearInterval(id);
+  }, [ensureRollover]);
   return (
     <div className="relative min-h-screen">
       <Background />

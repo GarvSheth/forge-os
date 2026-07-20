@@ -1,124 +1,279 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GlassCard } from "@/components/ui/glass-card";
 import { ProgressRing } from "@/components/ui/progress-ring";
-import { useForge } from "@/lib/store";
+import {
+  useForge,
+  activeMissions,
+  upcomingMissions,
+  expiredMissions,
+  type Mission,
+} from "@/lib/store";
 import { motion, AnimatePresence } from "framer-motion";
-import { Rocket, Target, CheckCircle2, Circle } from "lucide-react";
+import { Target, CheckCircle2, Circle, Plus, X, Trash2, Calendar, Clock } from "lucide-react";
 import { useState } from "react";
-import confetti from "canvas-confetti";
 
 export const Route = createFileRoute("/app/missions")({
   head: () => ({ meta: [{ title: "Missions — Apex" }] }),
   component: MissionsPage,
 });
 
-function MissionsPage() {
-  const { missions, launchMission, toggleMilestone } = useForge();
-  const active = missions.find((m) => m.active);
-  const archive = missions.filter((m) => !m.active);
-  const [launching, setLaunching] = useState<string | null>(null);
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const daysBetween = (from: Date, to: Date) =>
+  Math.max(0, Math.ceil((to.getTime() - from.getTime()) / 86400000));
 
-  const doLaunch = (id: string) => {
-    setLaunching(id);
-    setTimeout(() => {
-      launchMission(id);
-      confetti({ particleCount: 140, spread: 100, origin: { y: 0.5 }, colors: ["#22d3ee", "#a855f7", "#fbbf24"] });
-      setLaunching(null);
-    }, 1800);
+function MissionsPage() {
+  const missions = useForge((s) => s.missions);
+  const addMission = useForge((s) => s.addMission);
+  const removeMission = useForge((s) => s.removeMission);
+  const toggleMilestone = useForge((s) => s.toggleMilestone);
+
+  const active = activeMissions(missions);
+  const upcoming = upcomingMissions(missions);
+  const expired = expiredMissions(missions);
+
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    startDate: todayISO(),
+    endDate: "",
+    milestones: "",
+  });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.endDate) return;
+    addMission({
+      title: form.title.trim(),
+      description: form.description.trim(),
+      startDate: new Date(form.startDate).toISOString(),
+      targetDate: new Date(form.endDate + "T23:59:59").toISOString(),
+      milestones: form.milestones.split("\n").map((s) => s.trim()).filter(Boolean),
+    });
+    setForm({ title: "", description: "", startDate: todayISO(), endDate: "", milestones: "" });
+    setAdding(false);
   };
 
   return (
     <div className="space-y-8">
-      <div>
-        <div className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Missions</div>
-        <h1 className="mt-1 font-display text-4xl font-semibold md:text-5xl">Your active target.</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Missions</div>
+          <h1 className="mt-1 font-display text-4xl font-semibold md:text-5xl">Active targets.</h1>
+        </div>
+        <button
+          onClick={() => setAdding(true)}
+          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan to-violet px-5 py-2.5 text-sm font-semibold text-slate-950 hover:scale-[1.03] transition"
+        >
+          <Plus className="h-4 w-4" /> New target
+        </button>
       </div>
 
-      {/* Current mission — hero */}
-      {active && (
-        <GlassCard glow="cyan" className="relative overflow-hidden">
-          <div className="pointer-events-none absolute -right-20 -top-20 h-96 w-96 rounded-full bg-cyan/10 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-32 -left-16 h-72 w-72 rounded-full bg-violet/10 blur-3xl" />
-          <div className="relative grid gap-8 md:grid-cols-[1fr_auto] md:items-center">
-            <div>
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-cyan"><Rocket className="h-3 w-3" /> Active mission</div>
-              <h2 className="mt-3 font-display text-4xl font-semibold leading-tight">{active.title}</h2>
-              <p className="mt-3 max-w-2xl text-muted-foreground">{active.description}</p>
-              <div className="mt-6 flex flex-wrap gap-6 text-sm">
-                <div><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Days remaining</div>
-                  <div className="mt-1 font-display text-3xl">{Math.max(0, Math.round((new Date(active.targetDate).getTime() - Date.now()) / 86400000))}</div>
-                </div>
-                <div><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Milestones</div>
-                  <div className="mt-1 font-display text-3xl">{active.milestones.filter((m) => m.done).length}/{active.milestones.length}</div>
-                </div>
-                <div><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Target date</div>
-                  <div className="mt-1 font-display text-xl">{new Date(active.targetDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</div>
-                </div>
-              </div>
-            </div>
-            <ProgressRing value={active.progress} size={200} stroke={14} label={`${active.progress}%`} sublabel="Complete" gradientId="mission-active-ring" />
-          </div>
-          <div className="relative mt-8 grid gap-2 border-t border-white/10 pt-6 md:grid-cols-2">
-            {active.milestones.map((m) => (
-              <button
-                key={m.id}
-                onClick={() => toggleMilestone(active.id, m.id)}
-                className="glass flex items-center gap-3 rounded-xl p-3 text-left transition hover:border-cyan/40"
-              >
-                {m.done ? <CheckCircle2 className="h-5 w-5 text-cyan shrink-0" /> : <Circle className="h-5 w-5 text-muted-foreground shrink-0" />}
-                <span className={m.done ? "line-through text-muted-foreground" : ""}>{m.title}</span>
-              </button>
+      {/* Active targets */}
+      <section>
+        <h2 className="mb-4 font-display text-xl">Active · {active.length}</h2>
+        {active.length === 0 ? (
+          <GlassCard>
+            <p className="text-sm text-muted-foreground">
+              No active targets right now. Create one — it will appear here automatically when today falls between its start and end date.
+            </p>
+          </GlassCard>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-2">
+            {active.map((m) => (
+              <ActiveMissionCard key={m.id} mission={m} onToggle={toggleMilestone} onRemove={removeMission} />
             ))}
           </div>
-        </GlassCard>
+        )}
+      </section>
+
+      {/* Upcoming */}
+      {upcoming.length > 0 && (
+        <section>
+          <h2 className="mb-4 font-display text-xl text-muted-foreground">Upcoming · {upcoming.length}</h2>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {upcoming.map((m) => (
+              <ArchiveCard key={m.id} mission={m} tone="upcoming" onRemove={removeMission} />
+            ))}
+          </div>
+        </section>
       )}
 
-      {/* Mission archive */}
-      <div>
-        <h2 className="mb-4 font-display text-xl">Mission archive</h2>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {archive.map((m) => (
+      {/* Completed / Expired */}
+      {expired.length > 0 && (
+        <section>
+          <h2 className="mb-4 font-display text-xl text-muted-foreground">Completed / Expired · {expired.length}</h2>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {expired.map((m) => (
+              <ArchiveCard key={m.id} mission={m} tone={m.progress >= 100 ? "completed" : "expired"} onRemove={removeMission} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Add modal */}
+      <AnimatePresence>
+        {adding && (
+          <>
             <motion.div
-              key={m.id}
-              animate={launching === m.id ? {
-                y: [-4, -20, -400], scale: [1, 1.02, 0.6], opacity: [1, 1, 0],
-                rotate: [0, -3, 8],
-              } : {}}
-              transition={{ duration: 1.8, ease: [0.6, 0, 0.9, 0.9] }}
-              className="glass relative overflow-hidden rounded-3xl p-6"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setAdding(false)}
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md"
+            />
+            <motion.form
+              onSubmit={submit}
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="glass-strong fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-3xl p-6"
             >
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-muted-foreground">
-                <Target className="h-3 w-3" /> Mission
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="font-display text-xl">New target</h3>
+                <button type="button" onClick={() => setAdding(false)}><X className="h-4 w-4" /></button>
               </div>
-              <h3 className="mt-2 font-display text-xl font-semibold">{m.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground line-clamp-2">{m.description}</p>
-              <div className="mt-4 text-xs text-muted-foreground">{m.milestones.length} milestones</div>
-              <div className="mt-5">
-                <button
-                  onClick={() => doLaunch(m.id)}
-                  disabled={launching !== null}
-                  className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-cyan to-violet px-4 py-2.5 text-sm font-semibold text-slate-950 hover:scale-[1.02] transition disabled:opacity-60"
-                >
-                  <AnimatePresence>
-                    {launching === m.id && (
-                      <motion.div
-                        initial={{ y: 30, opacity: 0 }}
-                        animate={{ y: -80, opacity: [0, 1, 0] }}
-                        transition={{ duration: 1.5 }}
-                        className="absolute left-1/2 -translate-x-1/2"
-                      >
-                        <Rocket className="h-6 w-6 text-slate-950" />
-                        <div className="mx-auto mt-1 h-16 w-2 rounded-full bg-gradient-to-b from-orange-500 via-yellow-300 to-transparent animate-flame" />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                  <Rocket className="h-4 w-4" />
-                  {launching === m.id ? "Launching…" : "Launch Mission"}
-                </button>
+              <div className="space-y-3">
+                <input
+                  autoFocus required value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="Title"
+                  className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-cyan/60"
+                />
+                <textarea
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Description"
+                  rows={2}
+                  className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none focus:border-cyan/60"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs text-muted-foreground">Start date
+                    <input type="date" required value={form.startDate}
+                      onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="text-xs text-muted-foreground">End date
+                    <input type="date" required value={form.endDate} min={form.startDate}
+                      onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-foreground outline-none" />
+                  </label>
+                </div>
+                <label className="text-xs text-muted-foreground">Objectives (one per line)
+                  <textarea rows={4} value={form.milestones}
+                    onChange={(e) => setForm({ ...form, milestones: e.target.value })}
+                    placeholder={"Ship MVP\nOnboard first 10 users\nRelease v1"}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-foreground outline-none focus:border-cyan/60" />
+                </label>
               </div>
-            </motion.div>
+              <button type="submit" className="mt-6 w-full rounded-full bg-gradient-to-r from-cyan to-violet py-3 font-semibold text-slate-950">
+                Create target
+              </button>
+            </motion.form>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ActiveMissionCard({
+  mission,
+  onToggle,
+  onRemove,
+}: {
+  mission: Mission;
+  onToggle: (missionId: string, milestoneId: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const start = new Date(mission.startDate);
+  const end = new Date(mission.targetDate);
+  const remaining = daysBetween(new Date(), end);
+  const totalDuration = daysBetween(start, end);
+  const progress = mission.milestones.length > 0
+    ? Math.round((mission.milestones.filter((m) => m.done).length / mission.milestones.length) * 100)
+    : mission.progress;
+
+  return (
+    <GlassCard glow="cyan" className="relative overflow-hidden">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-cyan/10 blur-3xl" />
+      <div className="relative flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-cyan">
+            <Target className="h-3 w-3" /> Active
+          </div>
+          <h3 className="mt-2 font-display text-2xl font-semibold leading-tight">{mission.title}</h3>
+          {mission.description && <p className="mt-1 text-sm text-muted-foreground">{mission.description}</p>}
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <ProgressRing value={progress} size={90} stroke={8} label={`${progress}%`} sublabel="Done" gradientId={`ring-${mission.id}`} />
+          <button
+            onClick={() => onRemove(mission.id)}
+            className="text-muted-foreground opacity-40 hover:text-red-300 hover:opacity-100 transition"
+            aria-label="Delete target"
+          ><Trash2 className="h-3.5 w-3.5" /></button>
+        </div>
+      </div>
+
+      <div className="relative mt-5 grid grid-cols-3 gap-3 border-t border-white/5 pt-4 text-xs">
+        <div>
+          <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground"><Calendar className="h-3 w-3" /> Duration</div>
+          <div className="mt-1 font-display text-lg">{totalDuration}d</div>
+        </div>
+        <div>
+          <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground"><Clock className="h-3 w-3" /> Remaining</div>
+          <div className="mt-1 font-display text-lg">{remaining}d</div>
+        </div>
+        <div>
+          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Ends</div>
+          <div className="mt-1 text-sm">{end.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</div>
+        </div>
+      </div>
+
+      {mission.milestones.length > 0 && (
+        <div className="relative mt-4 grid gap-2 border-t border-white/5 pt-4">
+          {mission.milestones.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => onToggle(mission.id, m.id)}
+              className="glass flex items-center gap-3 rounded-xl p-2.5 text-left text-sm transition hover:border-cyan/40"
+            >
+              {m.done
+                ? <CheckCircle2 className="h-4 w-4 text-cyan shrink-0" />
+                : <Circle className="h-4 w-4 text-muted-foreground shrink-0" />}
+              <span className={m.done ? "line-through text-muted-foreground" : ""}>{m.title}</span>
+            </button>
           ))}
         </div>
+      )}
+    </GlassCard>
+  );
+}
+
+function ArchiveCard({
+  mission,
+  tone,
+  onRemove,
+}: {
+  mission: Mission;
+  tone: "upcoming" | "completed" | "expired";
+  onRemove: (id: string) => void;
+}) {
+  const start = new Date(mission.startDate);
+  const end = new Date(mission.targetDate);
+  const badge = tone === "upcoming" ? "text-cyan" : tone === "completed" ? "text-emerald-300" : "text-muted-foreground";
+  const label = tone === "upcoming" ? "Upcoming" : tone === "completed" ? "Completed" : "Expired";
+  return (
+    <div className="glass relative overflow-hidden rounded-3xl p-5 opacity-90">
+      <div className="flex items-center justify-between">
+        <div className={`text-[10px] uppercase tracking-widest ${badge}`}>{label}</div>
+        <button onClick={() => onRemove(mission.id)} className="opacity-40 hover:opacity-100 transition">
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <h3 className="mt-2 font-display text-lg font-semibold">{mission.title}</h3>
+      {mission.description && <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{mission.description}</p>}
+      <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
+        <span>{start.toLocaleDateString(undefined, { month: "short", day: "numeric" })} → {end.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+        <span>{mission.progress}%</span>
       </div>
     </div>
   );
