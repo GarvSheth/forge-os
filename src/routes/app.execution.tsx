@@ -66,13 +66,13 @@ function Execution() {
             <div className="flex-1">
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Weekly progress</div>
               <div className="mt-3 flex gap-1.5">
-                {history.slice(-7).map((h, i) => (
-                  <div key={i} className="flex-1">
+                {week.map((h, i) => (
+                  <div key={i} className="flex-1" title={`${h.date} · ${h.score}%`}>
                     <div className="h-16 rounded-md" style={{
                       background: `linear-gradient(to top, oklch(0.85 0.18 210 / ${0.2 + (h.score/100)*0.7}) 0%, transparent 100%)`,
                       border: "1px solid oklch(1 0 0 / 0.06)",
                     }} />
-                    <div className="mt-1 text-center text-[10px] text-muted-foreground">{new Date(h.date).toLocaleDateString(undefined, { weekday: "short" })[0]}</div>
+                    <div className="mt-1 text-center text-[10px] text-muted-foreground">{new Date(h.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })[0]}</div>
                   </div>
                 ))}
               </div>
