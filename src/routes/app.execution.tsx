@@ -106,11 +106,11 @@ function Execution() {
           <div className="text-[10px] uppercase tracking-widest text-muted-foreground">30-day heatmap</div>
           <div className="text-xs text-muted-foreground">Darker = higher score</div>
         </div>
-        <div className="mt-4 grid grid-cols-15 gap-1.5" style={{ gridTemplateColumns: "repeat(30, minmax(0, 1fr))" }}>
-          {history.map((h) => (
+        <div className="mt-4 grid gap-1.5" style={{ gridTemplateColumns: "repeat(30, minmax(0, 1fr))" }}>
+          {heat.map((h) => (
             <div
               key={h.date}
-              title={`${h.date} · ${h.score}%`}
+              title={`${new Date(h.date + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · ${h.score}%`}
               className="aspect-square rounded-sm border border-white/5"
               style={{ background: `oklch(0.85 0.18 210 / ${0.08 + (h.score/100) * 0.55})` }}
             />
