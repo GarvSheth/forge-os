@@ -114,34 +114,35 @@ function CommandCenter() {
             <span>Weekly: 6/7</span>
           </div>
           <div className="mt-4 flex gap-1.5">
-            {history.slice(-7).map((h, i) => (
+            {chartData.map((h, i) => (
               <div key={i} className="h-8 flex-1 rounded-md" style={{
                 background: `linear-gradient(to top, oklch(0.85 0.18 210 / ${0.15 + (h.score / 100) * 0.6}), transparent)`,
                 border: "1px solid oklch(1 0 0 / 0.06)",
-              }} />
+              }} title={`${h.date} · ${h.score}%`} />
             ))}
           </div>
         </GlassCard>
 
-        {/* Productivity analytics */}
+        {/* Productivity analytics — last 7 days */}
         <GlassCard className="lg:col-span-2">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-muted-foreground"><Activity className="h-3 w-3" /> Productivity · 30 days</div>
-            <div className="text-xs text-muted-foreground">Trending <span className="text-emerald-300">▲ 12%</span></div>
+            <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-muted-foreground"><Activity className="h-3 w-3" /> Productivity · last 7 days</div>
+            <div className="text-xs text-muted-foreground">7d avg <span className="text-cyan">{weekAvg}%</span></div>
           </div>
           <div className="mt-4 h-40">
             <ResponsiveContainer>
-              <AreaChart data={history} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+              <AreaChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="area-cyan" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="oklch(0.85 0.18 210)" stopOpacity={0.7} />
                     <stop offset="100%" stopColor="oklch(0.85 0.18 210)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="date" hide />
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
                 <Tooltip
                   contentStyle={{ background: "rgba(10,20,35,0.9)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12 }}
                   labelStyle={{ color: "#94a3b8" }}
+                  formatter={(v: number) => [`${v}%`, "Completion"]}
                 />
                 <Area type="monotone" dataKey="score" stroke="oklch(0.85 0.18 210)" strokeWidth={2} fill="url(#area-cyan)" />
               </AreaChart>
@@ -150,7 +151,7 @@ function CommandCenter() {
           <div className="mt-3 grid grid-cols-4 gap-3 border-t border-white/5 pt-3 text-center text-xs">
             <div><div className="font-display text-lg">{completed}</div><div className="text-muted-foreground">Completed</div></div>
             <div><div className="font-display text-lg">{pending}</div><div className="text-muted-foreground">Pending</div></div>
-            <div><div className="font-display text-lg">{Math.round(history.reduce((a, h) => a + h.score, 0) / history.length)}%</div><div className="text-muted-foreground">30d avg</div></div>
+            <div><div className="font-display text-lg">{weekAvg}%</div><div className="text-muted-foreground">7d avg</div></div>
             <div><div className="font-display text-lg">{focusMinutes}m</div><div className="text-muted-foreground">Focus</div></div>
           </div>
         </GlassCard>
