@@ -142,7 +142,7 @@ function CommandCenter() {
                 <Tooltip
                   contentStyle={{ background: "rgba(10,20,35,0.9)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12 }}
                   labelStyle={{ color: "#94a3b8" }}
-                  formatter={(v: number) => [`${v}%`, "Completion"]}
+                  formatter={(v: any) => [`${v}%`, "Completion"]}
                 />
                 <Area type="monotone" dataKey="score" stroke="oklch(0.85 0.18 210)" strokeWidth={2} fill="url(#area-cyan)" />
               </AreaChart>
