@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { GlassCard } from "@/components/ui/glass-card";
 import { ProgressRing } from "@/components/ui/progress-ring";
-import { useForge, priorityColor, categoryMeta } from "@/lib/store";
+import {
+  useForge, priorityColor, categoryMeta,
+  activeMissions, last7DayScores,
+} from "@/lib/store";
 import { motion } from "framer-motion";
 import { Rocket, Flame, Zap, Target, Lightbulb, Timer, Play, Trophy, Activity, Sparkles, ChevronRight } from "lucide-react";
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis } from "recharts";
@@ -17,15 +20,24 @@ function CommandCenter() {
   const todayXP = useForge((s) => s.todayXP());
   const streak = useForge((s) => s.currentStreak());
 
-  const activeMission = missions.find((m) => m.active);
+  const activeList = activeMissions(missions);
+  const activeMission = activeList[0];
   const topTask = [...tasks].filter((t) => t.status !== "done").sort((a, b) => b.weight - a.weight)[0];
   const topIdea = ideas[0];
   const completed = tasks.filter((t) => t.status === "done").length;
   const pending = tasks.filter((t) => t.status !== "done").length;
-  const activeProjects = missions.filter((m) => m.active || !m.archived).length;
+  const activeProjects = activeList.length;
   const daysLeft = activeMission ? Math.max(0, Math.round((new Date(activeMission.targetDate).getTime() - Date.now()) / 86400000)) : 0;
   const nextMilestone = activeMission?.milestones.find((m) => !m.done);
   const productivityStatus = score >= 85 ? "Excellent" : score >= 65 ? "Strong" : score >= 40 ? "Steady" : "Warming up";
+
+  const week = last7DayScores(history, score);
+  const chartData = week.map((d) => ({
+    date: d.date,
+    label: new Date(d.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" }),
+    score: d.score,
+  }));
+  const weekAvg = Math.round(chartData.reduce((a, d) => a + d.score, 0) / chartData.length);
 
   return (
     <div className="space-y-6">
