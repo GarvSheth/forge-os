@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GlassCard } from "@/components/ui/glass-card";
 import { ProgressRing } from "@/components/ui/progress-ring";
-import { useForge, priorityColor, type Task } from "@/lib/store";
+import { useForge, priorityColor, last7DayScores, last30DayScores, type Task } from "@/lib/store";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, Plus, Zap, Flame, X } from "lucide-react";
 import { useState } from "react";
@@ -26,6 +26,9 @@ function Execution() {
   const done = tasks.filter((t) => t.status === "done");
   const xpToNext = 500 - (xp % 500);
   const xpPct = ((xp % 500) / 500) * 100;
+
+  const week = last7DayScores(history, score);
+  const heat = last30DayScores(history, score);
 
   const handleComplete = (id: string) => {
     completeTask(id);
