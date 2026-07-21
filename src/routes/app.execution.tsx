@@ -3,7 +3,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { useForge, priorityColor, last7DayScores, last30DayScores, type Task } from "@/lib/store";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, Plus, Zap, Flame, X } from "lucide-react";
+import { Check, Plus, Zap, Flame, X, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import confetti from "canvas-confetti";
 
@@ -12,15 +12,25 @@ export const Route = createFileRoute("/app/execution")({
   component: Execution,
 });
 
+type FormState = {
+  title: string;
+  description: string;
+  priority: Task["priority"];
+  weight: number;
+  deadline: string;
+};
+const emptyForm = (): FormState => ({ title: "", description: "", priority: "medium", weight: 5, deadline: "" });
+
 function Execution() {
-  const { tasks, completeTask, addTask, removeTask, xp, level } = useForge();
+  const { tasks, completeTask, uncompleteTask, addTask, updateTask, removeTask, xp, level } = useForge();
   const score = useForge((s) => s.todayScore());
   const todayXP = useForge((s) => s.todayXP());
   const streak = useForge((s) => s.currentStreak());
   const history = useForge((s) => s.history);
 
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ title: "", priority: "medium" as Task["priority"], weight: 5 });
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState>(emptyForm());
 
   const active = tasks.filter((t) => t.status !== "done");
   const done = tasks.filter((t) => t.status === "done");
@@ -30,17 +40,42 @@ function Execution() {
   const week = last7DayScores(history, score);
   const heat = last30DayScores(history, score);
 
-  const handleComplete = (id: string) => {
-    completeTask(id);
-    confetti({ particleCount: 80, spread: 70, origin: { y: 0.7 }, colors: ["#22d3ee", "#a855f7", "#7dd3fc"] });
+  const handleToggle = (t: Task) => {
+    if (t.status === "done") {
+      uncompleteTask(t.id);
+    } else {
+      completeTask(t.id);
+      confetti({ particleCount: 80, spread: 70, origin: { y: 0.7 }, colors: ["#22d3ee", "#a855f7", "#7dd3fc"] });
+    }
   };
+
+  const openNew = () => { setEditingId(null); setForm(emptyForm()); setModalOpen(true); };
+  const openEdit = (t: Task) => {
+    setEditingId(t.id);
+    setForm({
+      title: t.title,
+      description: t.description ?? "",
+      priority: t.priority,
+      weight: t.weight,
+      deadline: t.deadline ? t.deadline.slice(0, 10) : "",
+    });
+    setModalOpen(true);
+  };
+  const closeModal = () => { setModalOpen(false); setEditingId(null); };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) return;
-    addTask({ title: form.title, priority: form.priority, weight: form.weight });
-    setForm({ title: "", priority: "medium", weight: 5 });
-    setAdding(false);
+    const payload = {
+      title: form.title.trim(),
+      description: form.description.trim() || undefined,
+      priority: form.priority,
+      weight: form.weight,
+      deadline: form.deadline ? new Date(form.deadline + "T23:59:59").toISOString() : undefined,
+    };
+    if (editingId) updateTask(editingId, payload);
+    else addTask(payload);
+    closeModal();
   };
 
   return (
@@ -51,7 +86,7 @@ function Execution() {
           <h1 className="mt-1 font-display text-4xl font-semibold md:text-5xl">Execute today.</h1>
         </div>
         <button
-          onClick={() => setAdding(true)}
+          onClick={openNew}
           className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan to-violet px-5 py-2.5 text-sm font-semibold text-slate-950 hover:scale-[1.03] transition"
         >
           <Plus className="h-4 w-4" /> New task
@@ -125,36 +160,13 @@ function Execution() {
           <div className="space-y-3">
             <AnimatePresence mode="popLayout">
               {active.map((t) => (
-                <motion.div
+                <TaskRow
                   key={t.id}
-                  layout
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: 300, scale: 0.8, transition: { duration: 0.4 } }}
-                  className="glass group relative overflow-hidden rounded-2xl p-4"
-                >
-                  <div className="flex items-start gap-3">
-                    <button
-                      onClick={() => handleComplete(t.id)}
-                      className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/20 transition hover:border-cyan hover:bg-cyan/20"
-                      aria-label="Complete task"
-                    >
-                      <Check className="h-3 w-3 opacity-0 transition group-hover:opacity-70" />
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium">{t.title}</div>
-                      {t.description && <div className="mt-0.5 text-xs text-muted-foreground">{t.description}</div>}
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className={`rounded-full border px-2 py-0.5 ${priorityColor(t.priority)}`}>{t.priority}</span>
-                        <span className="rounded-full border border-white/10 px-2 py-0.5 text-muted-foreground">×{t.weight}</span>
-                        {t.deadline && <span className="rounded-full border border-white/10 px-2 py-0.5 text-muted-foreground">{new Date(t.deadline).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
-                      </div>
-                    </div>
-                    <button onClick={() => removeTask(t.id)} className="opacity-0 group-hover:opacity-60 hover:opacity-100 transition">
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                </motion.div>
+                  task={t}
+                  onToggle={() => handleToggle(t)}
+                  onEdit={() => openEdit(t)}
+                  onRemove={() => removeTask(t.id)}
+                />
               ))}
             </AnimatePresence>
           </div>
@@ -163,38 +175,48 @@ function Execution() {
         <div>
           <h2 className="mb-3 font-display text-xl text-muted-foreground">Completed · {done.length}</h2>
           <div className="space-y-3">
-            {done.map((t) => (
-              <div key={t.id} className="glass rounded-2xl p-4 opacity-60">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-6 w-6 place-items-center rounded-full bg-cyan/20"><Check className="h-3 w-3 text-cyan" /></div>
-                  <div className="flex-1 line-through">{t.title}</div>
-                  <span className="text-xs text-cyan">+{t.weight * 25} XP</span>
-                </div>
-              </div>
-            ))}
+            <AnimatePresence mode="popLayout">
+              {done.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  onToggle={() => handleToggle(t)}
+                  onEdit={() => openEdit(t)}
+                  onRemove={() => removeTask(t.id)}
+                  completed
+                />
+              ))}
+            </AnimatePresence>
           </div>
         </div>
       </div>
 
-      {/* Add task modal */}
+      {/* Add / Edit modal */}
       <AnimatePresence>
-        {adding && (
+        {modalOpen && (
           <>
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setAdding(false)} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md" />
+              onClick={closeModal} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md" />
             <motion.form
               onSubmit={submit}
               initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
               className="glass-strong fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-3xl p-6"
             >
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="font-display text-xl">New task</h3>
-                <button type="button" onClick={() => setAdding(false)}><X className="h-4 w-4" /></button>
+                <h3 className="font-display text-xl">{editingId ? "Edit task" : "New task"}</h3>
+                <button type="button" onClick={closeModal}><X className="h-4 w-4" /></button>
               </div>
               <input
                 autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder="What are you executing?"
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-cyan/60"
+              />
+              <textarea
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Notes (optional)"
+                rows={2}
+                className="mt-3 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-cyan/60"
               />
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <label className="text-xs text-muted-foreground">Priority
@@ -208,13 +230,67 @@ function Execution() {
                     className="mt-2 w-full accent-cyan" />
                 </label>
               </div>
+              <label className="mt-3 block text-xs text-muted-foreground">Deadline
+                <input type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-foreground outline-none" />
+              </label>
               <button type="submit" className="mt-6 w-full rounded-full bg-gradient-to-r from-cyan to-violet py-3 font-semibold text-slate-950">
-                Add task
+                {editingId ? "Save changes" : "Add task"}
               </button>
             </motion.form>
           </>
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function TaskRow({
+  task, onToggle, onEdit, onRemove, completed,
+}: {
+  task: Task;
+  onToggle: () => void;
+  onEdit: () => void;
+  onRemove: () => void;
+  completed?: boolean;
+}) {
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: 300, scale: 0.8, transition: { duration: 0.4 } }}
+      className={`glass group relative overflow-hidden rounded-2xl p-4 ${completed ? "opacity-70" : ""}`}
+    >
+      <div className="flex items-start gap-3">
+        <button
+          onClick={onToggle}
+          className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border transition ${
+            completed ? "border-cyan/70 bg-cyan/20" : "border-white/20 hover:border-cyan hover:bg-cyan/20"
+          }`}
+          aria-label={completed ? "Mark incomplete" : "Complete task"}
+        >
+          <Check className={`h-3 w-3 transition ${completed ? "text-cyan opacity-100" : "opacity-0 group-hover:opacity-70"}`} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className={`font-medium ${completed ? "line-through text-muted-foreground" : ""}`}>{task.title}</div>
+          {task.description && <div className="mt-0.5 text-xs text-muted-foreground">{task.description}</div>}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+            <span className={`rounded-full border px-2 py-0.5 ${priorityColor(task.priority)}`}>{task.priority}</span>
+            <span className="rounded-full border border-white/10 px-2 py-0.5 text-muted-foreground">×{task.weight}</span>
+            {task.deadline && <span className="rounded-full border border-white/10 px-2 py-0.5 text-muted-foreground">{new Date(task.deadline).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
+            {completed && <span className="rounded-full border border-cyan/30 bg-cyan/10 px-2 py-0.5 text-cyan">+{task.weight * 25} XP</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+          <button onClick={onEdit} className="rounded-md p-1.5 hover:bg-white/10" aria-label="Edit task">
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button onClick={onRemove} className="rounded-md p-1.5 hover:bg-red-500/20 hover:text-red-300" aria-label="Delete task">
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </motion.div>
   );
 }
