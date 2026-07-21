@@ -307,7 +307,18 @@ export const useForge = create<ForgeState>()(
           targetDate: m.targetDate,
           progress: 0,
           milestones: m.milestones.filter(Boolean).map((title) => ({ id: uid(), title, done: false })),
+          objectiveType: m.objectiveType ?? "simple",
+          tree: m.tree,
+          priority: m.priority,
         }],
+      })),
+      updateMission: (id, patch) => set((s) => ({
+        missions: s.missions.map((m) => {
+          if (m.id !== id) return m;
+          const merged = { ...m, ...patch };
+          merged.progress = missionProgress(merged);
+          return merged;
+        }),
       })),
       removeMission: (id) => set((s) => ({ missions: s.missions.filter((m) => m.id !== id) })),
       toggleMilestone: (missionId, milestoneId) => set((s) => ({
@@ -318,6 +329,9 @@ export const useForge = create<ForgeState>()(
             : Math.round((milestones.filter((x) => x.done).length / milestones.length) * 100);
           return { ...m, milestones, progress };
         }),
+      })),
+      setMissionTree: (id, tree) => set((s) => ({
+        missions: s.missions.map((m) => m.id === id ? { ...m, tree, objectiveType: "tree" as const, progress: treeProgress(tree) } : m),
       })),
 
       addIdea: (i) => set((s) => ({
