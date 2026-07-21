@@ -23,6 +23,16 @@ export interface Milestone {
   done: boolean;
 }
 
+export type ObjectiveType = "simple" | "tree";
+
+export interface TreeNode {
+  id: string;
+  title: string;
+  done?: boolean; // for leaves
+  children?: TreeNode[]; // presence => folder
+  collapsed?: boolean;
+}
+
 export interface Mission {
   id: string;
   title: string;
@@ -31,9 +41,36 @@ export interface Mission {
   targetDate: string; // ISO (end date)
   progress: number;
   milestones: Milestone[];
+  objectiveType?: ObjectiveType;
+  tree?: TreeNode[];
+  priority?: Priority;
   // legacy fields, kept for backward compat but no longer used to decide active
   active?: boolean;
   archived?: boolean;
+}
+
+// ---------- tree helpers ----------
+export function treeLeafStats(nodes: TreeNode[] | undefined): { total: number; done: number } {
+  let total = 0, done = 0;
+  const walk = (ns: TreeNode[]) => {
+    for (const n of ns) {
+      if (n.children && n.children.length > 0) walk(n.children);
+      else { total += 1; if (n.done) done += 1; }
+    }
+  };
+  if (nodes) walk(nodes);
+  return { total, done };
+}
+export function treeProgress(nodes: TreeNode[] | undefined): number {
+  const { total, done } = treeLeafStats(nodes);
+  return total === 0 ? 0 : Math.round((done / total) * 100);
+}
+export function missionProgress(m: Mission): number {
+  if (m.objectiveType === "tree") return treeProgress(m.tree);
+  if (m.milestones && m.milestones.length > 0) {
+    return Math.round((m.milestones.filter((x) => x.done).length / m.milestones.length) * 100);
+  }
+  return m.progress ?? 0;
 }
 
 export type IdeaCategory =
