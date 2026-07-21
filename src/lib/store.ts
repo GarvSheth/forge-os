@@ -158,9 +158,14 @@ interface ForgeState {
     startDate: string;
     targetDate: string;
     milestones: string[];
+    objectiveType?: ObjectiveType;
+    tree?: TreeNode[];
+    priority?: Priority;
   }) => void;
+  updateMission: (id: string, patch: Partial<Mission>) => void;
   removeMission: (id: string) => void;
   toggleMilestone: (missionId: string, milestoneId: string) => void;
+  setMissionTree: (id: string, tree: TreeNode[]) => void;
 
   addIdea: (i: Omit<Idea, "id" | "createdAt">) => void;
   updateIdea: (id: string, patch: Partial<Idea>) => void;
